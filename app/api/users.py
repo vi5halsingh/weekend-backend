@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Any
+from typing import Any, List
 from uuid import UUID
 from app.core.dependencies import get_db, get_current_user
 from app.models.user import User
@@ -9,6 +9,26 @@ from app.schemas.response import SuccessResponseSchema
 from app.services.user import user_service
 
 router = APIRouter(prefix="/users", tags=["Users"])
+
+@router.get(
+    "",
+    response_model=SuccessResponseSchema[List[UserPublicSchema]]
+)
+async def list_users(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+) -> Any:
+    """
+    Retrieve all users except the current logged-in user (for discovery).
+    """
+    from sqlalchemy import select
+    result = await db.execute(select(User).where(User.id != current_user.id))
+    users = result.scalars().all()
+    return {
+        "success": True,
+        "message": "Users list retrieved successfully",
+        "data": users
+    }
 
 @router.get(
     "/me",
